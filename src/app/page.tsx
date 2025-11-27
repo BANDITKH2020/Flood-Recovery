@@ -1,65 +1,70 @@
-import Image from "next/image";
+'use client'
 
-export default function Home() {
+import { useState, useEffect } from 'react'
+import { supabase } from '@/utils/supabase'
+import { RequestData } from '@/types'
+import dynamic from 'next/dynamic'
+
+// Dynamic import Map component (สำคัญมากสำหรับ Leaflet ใน Next.js)
+const MapWithNoSSR = dynamic(() => import('@/components/Map'), { 
+  ssr: false,
+  loading: () => <div className="h-full w-full flex items-center justify-center bg-gray-100">กำลังโหลดแผนที่...</div>
+})
+
+export default function VolunteerDashboard() {
+  // กำหนด Type ให้ state เป็น Array ของ RequestData
+  const [requests, setRequests] = useState<RequestData[]>([])
+
+  useEffect(() => {
+    const fetchRequests = async () => {
+      // Supabase จะคืนค่า data มา แต่เราต้องบอก TS ว่าหน้าตามันคือ RequestData
+      let { data, error } = await supabase
+        .from('requests')
+        .select('*')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false })
+      
+      if (data) {
+        setRequests(data as RequestData[])
+      }
+      if (error) console.error(error)
+    }
+
+    fetchRequests()
+  }, [])
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="h-screen flex flex-col">
+      <header className="p-4 bg-green-600 text-white flex justify-between items-center shadow-md z-10">
+        <h1 className="font-bold text-lg">อาสาฟื้นฟู (Flood Recovery)</h1>
+        <span className="bg-white text-green-700 px-3 py-1 rounded-full text-sm font-bold">
+          รอความช่วยเหลือ: {requests.length} จุด
+        </span>
+      </header>
+      
+      {/* Map Container */}
+      <div className="flex-1 relative z-0">
+         <MapWithNoSSR requests={requests} />
+      </div>
+      
+      {/* List Container (Mobile friendly) */}
+      <div className="h-1/3 overflow-y-auto bg-white p-4 border-t-2 border-gray-200">
+        <h2 className="font-bold mb-2 text-gray-700">รายการล่าสุด</h2>
+        {requests.length === 0 ? (
+          <p className="text-gray-500 text-center mt-4">ไม่มีรายการขอความช่วยเหลือ</p>
+        ) : (
+          requests.map(req => (
+            <div key={req.id} className="border-b py-3 flex justify-between items-start">
+              <div>
+                <div className="font-bold text-red-600 text-sm">{req.request_type}</div>
+                <div className="text-sm text-gray-800">{req.description || '-'}</div>
+                <div className="text-xs text-gray-500 mt-1">ติดต่อ: {req.contact_name}</div>
+              </div>
+              <a href={`tel:${req.contact_phone}`} className="text-blue-500 text-2xl">📞</a>
+            </div>
+          ))
+        )}
+      </div>
     </div>
-  );
+  )
 }
